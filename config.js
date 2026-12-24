@@ -1,5 +1,5 @@
 // Firebase web uygulaması ayarları buraya yapıştırılacak.
-export default  = {
+export default {
   apiKey: "AIzaSyBwFQhwn1EsJ6xNEmKL5He1GzKAih0h12w",
   authDomain: "antrenman-takip-fe843.firebaseapp.com",
   projectId: "antrenman-takip-fe843",
