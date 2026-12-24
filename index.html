@@ -450,7 +450,7 @@ var WORKOUTS={
     {id:'d4',name:'Sırtüstü bacak kaldırma',area:'Karın (alt)',sets:3,target:'10 tekrar',goal:10,dflt:10,unit:'tekrar',start:'Ağırlıksız',loaded:false,cues:['Sırtüstü uzan, ellerin kalçanın altında ya da yanlarda.','Belin yere yapışık kalsın.','Düz bacakları yaklaşık 90°ye kadar kaldır.','Yavaşça (3 sn) indir; yere değmeden dur.']}
   ]}
 };
-var HAS3D=['a1','a2','a3','a4','a5','b1','b2','b3','b5','d2'];
+var HAS3D=['a1','a2','a3','a4','a5','b1','b2','b3','b4','b5','c1','c2','c3','c4','d1','d2','d3','d4'];
 var EX_ALL=[];
 ['A','B','C','D'].forEach(function(w){WORKOUTS[w].ex.forEach(function(e){e.w=w;EX_ALL.push(e)})});
 function exById(id){for(var i=0;i<EX_ALL.length;i++){if(EX_ALL[i].id===id)return EX_ALL[i]}return null}
