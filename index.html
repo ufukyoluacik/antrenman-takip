@@ -572,12 +572,12 @@ function connectRemote(rf){
   ref=null;
   return rf.get().then(function(snap){
     ref=rf;
-    if(!snap.exists){if(hasUserData(S))pushRemote();else setSync('cloud');return}
+    if(!snap.exists){applyIncoming(true);if(hasUserData(S))pushRemote();else setSync('cloud');return}
     var remote=normalize(snap.data());
-    if(hasUserData(S)&&!hasUserData(remote)){pushRemote();return}
+    if(hasUserData(S)&&!hasUserData(remote)){applyIncoming(true);pushRemote();return}
     S=remote;
     try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
-    setSync('cloud');renderAll();
+    setSync('cloud');applyIncoming(true);renderAll();
   }).catch(function(){ref=null;setSync('error')});
 }
 window.takip={connect:connectRemote};
@@ -1174,6 +1174,42 @@ $('#entryForm').addEventListener('submit',function(ev){
   st.textContent=ex?'O günün kaydı güncellendi.':'Ölçü kaydedildi.';
 });
 
+/* ---------- Kestirmeden kilo alma: #kilo=82,4&tarih=2026-12-24 ---------- */
+var INKEY=KEY+'-gelen';
+function readIncoming(){
+  var h=String(location.hash||'').replace(/^#/,'');
+  if(h.indexOf('kilo=')!==0)return false;
+  var q={};
+  h.split('&').forEach(function(p){var i=p.indexOf('=');if(i>0){try{q[p.slice(0,i)]=decodeURIComponent(p.slice(i+1))}catch(e){}}});
+  try{history.replaceState(null,'','#olculer')}catch(e){location.hash='olculer'}
+  curTab='olculer';showTab(curTab);
+  var v=Math.round(parseFloat(String(q.kilo).replace(',','.'))*10)/10;
+  var d=String(q.tarih||'').trim(),m=d.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if(m)d=m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]);
+  if(!d)d=iso(new Date());
+  var st=$('#formStatus');
+  if(!(v>=30&&v<=300)||!/^\d{4}-\d{2}-\d{2}$/.test(d)){st.classList.add('err');st.textContent='Kestirmeden gelen değer okunamadı.';return true}
+  try{localStorage.setItem(INKEY,JSON.stringify({kilo:v,date:d}))}catch(e){}
+  incoming={kilo:v,date:d};
+  applyIncoming(!!ref);
+  return true;
+}
+var incoming=null;
+try{incoming=JSON.parse(localStorage.getItem(INKEY))}catch(e){}
+/* Hesaba yazılana kadar beklemede tutulur; giriş sonrası tekrar uygulanır. */
+function applyIncoming(remoteReady){
+  if(!incoming)return;
+  var x=incoming,ex=S.entries.filter(function(e){return e.date===x.date})[0];
+  if(ex)ex.kilo=x.kilo;else S.entries.push({id:uid(),date:x.date,kilo:x.kilo});
+  S.entries.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
+  if(remoteReady){incoming=null;try{localStorage.removeItem(INKEY)}catch(e){}}
+  save();renderBody();renderToday();
+  var st=$('#formStatus');st.classList.remove('err');
+  st.textContent='Sağlık’tan alındı: '+fmt(x.kilo)+' kg ('+fmtDate(x.date)+').'+(ref?'':' Eşitlemek için Google ile giriş yap.');
+  try{$('#formStatus').scrollIntoView({block:'center'})}catch(e){}
+}
+window.addEventListener('hashchange',readIncoming);
+
 /* ---------- Gelişim sekmesi ---------- */
 var selEx='a1';
 function sampleSessions(){
@@ -1415,6 +1451,7 @@ showTab(curTab);
 renderAll();
 wakeNote(S.awake?'İlk seti işaretleyince ekran açık kalır.':'');
 $('#pfBox').open=!profileComplete();
+readIncoming();
 updateTop();
 })();
 </script>
