@@ -458,6 +458,8 @@ var METRICS=[
   {k:'kilo',label:'Kilo',unit:'kg',good:null},
   {k:'kas',label:'Kas kütlesi',unit:'kg',good:'up'},
   {k:'yag',label:'Yağ oranı',unit:'%',good:'down'},
+  {k:'yagsiz',label:'Yağsız kütle',unit:'kg',good:'up'},
+  {k:'vki',label:'VKİ',unit:'kg/m²',good:null},
   {k:'bel',label:'Bel',unit:'cm',good:'down'},
   {k:'gogus',label:'Göğüs',unit:'cm',good:'up'},
   {k:'kalca',label:'Kalça',unit:'cm',good:null},
@@ -1174,7 +1176,8 @@ $('#entryForm').addEventListener('submit',function(ev){
   st.textContent=ex?'O günün kaydı güncellendi.':'Ölçü kaydedildi.';
 });
 
-/* ---------- Kestirmeden kilo alma: #kilo=82,4&tarih=2026-12-24 ---------- */
+/* ---------- Kestirmeden ölçü alma: #kilo=82,4&tarih=2026-12-24&yag=0,22&yagsiz=64&vki=24,5 ---------- */
+var INLIM={kilo:[30,300],yag:[3,70],yagsiz:[20,150],kas:[10,150],vki:[10,80]};
 var INKEY=KEY+'-gelen';
 function readIncoming(){
   var h=String(location.hash||'').replace(/^#/,'');
@@ -1188,9 +1191,16 @@ function readIncoming(){
   if(m)d=m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]);
   if(!d)d=iso(new Date());
   var st=$('#formStatus');
+  var x={kilo:v,date:d};
+  ['yag','yagsiz','kas','vki'].forEach(function(k){
+    var n=parseFloat(String(q[k]||'').replace('%','').replace(',','.'));
+    if(k==='yag'&&n>0&&n<=1)n*=100; /* Sağlık oranı 0-1 arası da verebilir */
+    n=Math.round(n*10)/10;
+    if(n>=INLIM[k][0]&&n<=INLIM[k][1])x[k]=n;
+  });
   if(!(v>=30&&v<=300)||!/^\d{4}-\d{2}-\d{2}$/.test(d)){st.classList.add('err');st.textContent='Kestirmeden gelen değer okunamadı.';return true}
-  try{localStorage.setItem(INKEY,JSON.stringify({kilo:v,date:d}))}catch(e){}
-  incoming={kilo:v,date:d};
+  try{localStorage.setItem(INKEY,JSON.stringify(x))}catch(e){}
+  incoming=x;
   applyIncoming(!!ref);
   return true;
 }
@@ -1200,12 +1210,14 @@ try{incoming=JSON.parse(localStorage.getItem(INKEY))}catch(e){}
 function applyIncoming(remoteReady){
   if(!incoming)return;
   var x=incoming,ex=S.entries.filter(function(e){return e.date===x.date})[0];
-  if(ex)ex.kilo=x.kilo;else S.entries.push({id:uid(),date:x.date,kilo:x.kilo});
+  if(!ex){ex={id:uid(),date:x.date};S.entries.push(ex)}
+  var got=[];
+  METRICS.forEach(function(m){if(typeof x[m.k]==='number'){ex[m.k]=x[m.k];got.push(m.label+' '+fmt(x[m.k]))}});
   S.entries.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
   if(remoteReady){incoming=null;try{localStorage.removeItem(INKEY)}catch(e){}}
   save();renderBody();renderToday();
   var st=$('#formStatus');st.classList.remove('err');
-  st.textContent='Sağlık’tan alındı: '+fmt(x.kilo)+' kg ('+fmtDate(x.date)+').'+(ref?'':' Eşitlemek için Google ile giriş yap.');
+  st.textContent='Sağlık’tan alındı: '+got.join(', ')+' ('+fmtDate(x.date)+').'+(ref?'':' Eşitlemek için Google ile giriş yap.');
   try{$('#formStatus').scrollIntoView({block:'center'})}catch(e){}
 }
 window.addEventListener('hashchange',readIncoming);
