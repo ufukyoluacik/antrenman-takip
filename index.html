@@ -1213,6 +1213,7 @@ function applyIncoming(remoteReady){
   if(!ex){ex={id:uid(),date:x.date};S.entries.push(ex)}
   var got=[];
   METRICS.forEach(function(m){if(typeof x[m.k]==='number'){ex[m.k]=x[m.k];got.push(m.label+' '+fmt(x[m.k]))}});
+  if(typeof x.vki!=='number'&&S.profile.boy){ex.vki=Math.round(x.kilo/Math.pow(S.profile.boy/100,2)*10)/10;got.push('VKİ '+fmt(ex.vki))}
   S.entries.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
   if(remoteReady){incoming=null;try{localStorage.removeItem(INKEY)}catch(e){}}
   save();renderBody();renderToday();
