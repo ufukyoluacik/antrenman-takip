@@ -206,12 +206,6 @@ svg.chart{width:100%;height:auto;display:block;margin-top:8px}
       </div>
 
       <div class="card stack">
-        <h2>Bugünün öğünleri</h2>
-        <div id="tdMeals"></div>
-        <p class="small muted" id="tdMealNote"></p>
-      </div>
-
-      <div class="card stack">
         <h2>Su</h2>
         <div class="row">
           <div class="seg">
@@ -249,12 +243,6 @@ svg.chart{width:100%;height:auto;display:block;margin-top:8px}
             <p class="status" id="pfStatus" role="status" aria-live="polite"></p>
           </div>
         </details>
-      </div>
-
-      <div class="card stack">
-        <h2>Haftalık menü</h2>
-        <div id="weekMenu"></div>
-        <p class="small muted">Hafta içi öğle ve akşam, hafta sonu kahvaltı ve akşam yemeği. Miktarlar tahminidir, pişmiş ağırlık sayılır.</p>
       </div>
     </section>
 
@@ -1232,6 +1220,10 @@ function readKcal(h){
   var n=Math.round(kcalSum(v));
   try{history.replaceState(null,'','#bugun')}catch(e){location.hash='bugun'}
   curTab='bugun';showTab(curTab);
+  if(v.trim()===''){ /* bugün için kayıt kalmadı */
+    var k=iso(new Date());if(S.days[k])delete S.days[k].kcal;
+    incomingK=null;try{localStorage.removeItem(KCKEY)}catch(e){}
+    save();renderToday();var z=$('#tdKcal');z.hidden=false;z.textContent='Bugün için kalori kaydı yok.';z.scrollIntoView({block:'center'});return true}
   if(!(n>0&&n<=20000)){renderToday();var el=$('#tdKcal');el.hidden=false;el.textContent='Kestirmeden kalori okunamadı. Gelen değer: “'+(v.slice(0,80)||'boş')+'”. FatSecret’te bugüne kayıt olduğundan emin ol.';el.scrollIntoView({block:'center'});return true}
   incomingK={kcal:n,date:iso(new Date())};
   try{localStorage.setItem(KCKEY,JSON.stringify(incomingK))}catch(e){}
@@ -1392,14 +1384,6 @@ function renderToday(){
   wb.hidden=W.kind!=='walk';
   wb.setAttribute('aria-checked',String(!!rec.walk));
   wb.textContent=rec.walk?'Yürüyüş tamam ✓':'Yürüyüşü yaptım';
-  var mh='';
-  W.m.forEach(function(m,i){
-    mh+='<div class="meal"><div><p class="small muted">'+esc(m[0])+'</p><p>'+esc(m[1])+'</p></div>'+
-      '<button type="button" class="chip" data-m="'+i+'" aria-pressed="'+(!!rec.meals[i])+'">'+(rec.meals[i]?'Yedim ✓':'Yedim')+'</button></div>';
-  });
-  $('#tdMeals').innerHTML=mh;
-  var eaten=(rec.meals[0]?1:0)+(rec.meals[1]?1:0);
-  $('#tdMealNote').textContent='Yenen öğün: '+eaten+' / 2. Her öğün yaklaşık 70-80 g protein içerecek şekilde hazırlandı.';
   var T=calcTargets();
   var cups=T.kcal?Math.ceil(T.water*4):10;
   $('#wTxt').textContent=rec.water+' / '+cups+' bardak';
@@ -1432,21 +1416,10 @@ function renderToday(){
   if(document.activeElement!==$('#pf_yas'))$('#pf_yas').value=pf.yas||'';
   $$('#pfSex .chip').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.v===pf.cins))});
   $$('#pfAct .chip').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.v===pf.akt))});
-  var wk='';
-  WEEK.forEach(function(d,i){
-    wk+='<div class="wk'+(i===wd?' today':'')+'"><p><strong>'+d.d+'</strong>'+(d.kind==='train'?' · antrenman':d.kind==='walk'?' · yürüyüş':' · dinlenme')+(i===wd?' · bugün':'')+'</p>'+
-      d.m.map(function(m){return '<p class="small"><span class="muted">'+esc(m[0])+':</span> '+esc(m[1])+'</p>'}).join('')+'</div>';
-  });
-  $('#weekMenu').innerHTML=wk;
 }
 $('#tdGoTrain').addEventListener('click',function(){goTab('antrenman',true)});
 $('#walkBtn').addEventListener('click',function(){
   var r=dayW(iso(new Date()));r.walk=!r.walk;save();renderToday();
-});
-$('#tdMeals').addEventListener('click',function(ev){
-  var b=ev.target.closest('[data-m]');if(!b)return;
-  var r=dayW(iso(new Date())),i=+b.dataset.m;
-  r.meals[i]=!r.meals[i];save();renderToday();
 });
 $('#wPlus').addEventListener('click',function(){var r=dayW(iso(new Date()));if(r.water<40)r.water++;save();renderToday()});
 $('#wMinus').addEventListener('click',function(){var r=dayW(iso(new Date()));if(r.water>0)r.water--;save();renderToday()});
