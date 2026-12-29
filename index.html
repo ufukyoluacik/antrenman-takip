@@ -226,6 +226,7 @@ svg.chart{width:100%;height:auto;display:block;margin-top:8px}
 
       <div class="card stack">
         <h2>Günlük hedefler</h2>
+        <p id="tdKcal" role="status" aria-live="polite" style="font-size:18px" hidden></p>
         <div class="tiles" id="tdTargets"></div>
         <p class="small muted" id="tdTargetNote"></p>
         <details id="pfBox">
@@ -540,6 +541,7 @@ function normalize(d){
       if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;
       var r=d.days[k]||{};
       b.days[k]={meals:[!!(r.meals&&r.meals[0]),!!(r.meals&&r.meals[1])],water:Math.max(0,Math.min(40,parseInt(r.water,10)||0)),walk:!!r.walk};
+      if(typeof r.kcal==='number'&&r.kcal>0&&r.kcal<=20000)b.days[k].kcal=r.kcal;
     });
   }
   b.rest=[60,75,90].indexOf(d.rest)>=0?d.rest:75;
@@ -1189,6 +1191,7 @@ var INLIM={kilo:[30,300],yag:[3,70],yagsiz:[20,150],kas:[10,150],vki:[10,80]};
 var INKEY=KEY+'-gelen';
 function readIncoming(){
   var h=String(location.hash||'').replace(/^#/,'');
+  if(h.indexOf('kcal=')===0)return readKcal(h);
   if(h.indexOf('kilo=')!==0)return false;
   var q={};
   h.split('&').forEach(function(p){var i=p.indexOf('=');if(i>0){try{q[p.slice(0,i)]=decodeURIComponent(p.slice(i+1))}catch(e){}}});
@@ -1212,10 +1215,41 @@ function readIncoming(){
   applyIncoming(!!ref);
   return true;
 }
+/* Günlük kalori: #kcal=1450 (bugüne yazılır) */
+var KCKEY=KEY+'-kcal',incomingK=null;
+try{incomingK=JSON.parse(localStorage.getItem(KCKEY))}catch(e){}
+function kcalSum(txt){
+  return String(txt).split('\n').reduce(function(a,line){
+    var t=line.replace(/[^\d.,]/g,'');
+    if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t))t=t.replace(/\./g,'');
+    else if(/^\d{1,3}(,\d{3})+\.\d+$/.test(t))t=t.replace(/,/g,'');
+    var n=parseFloat(t.replace(',','.'));
+    return a+(n>0?n:0);
+  },0);
+}
+function readKcal(h){
+  var v='';try{v=decodeURIComponent(h.slice(5))}catch(e){}
+  var n=Math.round(kcalSum(v));
+  try{history.replaceState(null,'','#bugun')}catch(e){location.hash='bugun'}
+  curTab='bugun';showTab(curTab);
+  if(!(n>0&&n<=20000)){renderToday();var el=$('#tdKcal');el.hidden=false;el.textContent='Kestirmeden kalori okunamadı. FatSecret’te bugüne kayıt olduğundan emin ol.';el.scrollIntoView({block:'center'});return true}
+  incomingK={kcal:n,date:iso(new Date())};
+  try{localStorage.setItem(KCKEY,JSON.stringify(incomingK))}catch(e){}
+  applyKcal(!!ref);
+  try{$('#tdKcal').scrollIntoView({block:'center'})}catch(e){}
+  return true;
+}
+function applyKcal(remoteReady){
+  if(!incomingK)return;
+  dayW(incomingK.date).kcal=incomingK.kcal;
+  if(remoteReady){incomingK=null;try{localStorage.removeItem(KCKEY)}catch(e){}}
+  save();renderToday();
+}
 var incoming=null;
 try{incoming=JSON.parse(localStorage.getItem(INKEY))}catch(e){}
 /* Hesaba yazılana kadar beklemede tutulur; giriş sonrası tekrar uygulanır. */
 function applyIncoming(remoteReady){
+  applyKcal(remoteReady);
   if(!incoming)return;
   var x=incoming,ex=S.entries.filter(function(e){return e.date===x.date})[0];
   if(!ex){ex={id:uid(),date:x.date};S.entries.push(ex)}
@@ -1372,6 +1406,12 @@ function renderToday(){
   $('#wBar').style.width=Math.min(100,rec.water/cups*100)+'%';
   $('#wNote').textContent='1 bardak yaklaşık 250 ml. Hedef'+(T.kcal?' kilona göre '+fmt(T.water)+' litre.':' için profilini tamamla; şimdilik 10 bardak.');
   $('#wMinus').disabled=rec.water<=0;
+  var kl=$('#tdKcal');
+  kl.hidden=!rec.kcal;
+  if(rec.kcal){
+    var left=T.kcal?T.kcal-rec.kcal:null;
+    kl.textContent='Bugün alınan: '+fmt(rec.kcal)+' kcal'+(left==null?'':left>=0?' · kalan ≈'+fmt(left)+' kcal':' · hedefin ≈'+fmt(-left)+' kcal üstünde');
+  }
   var th='';
   if(T.miss){
     $('#tdTargets').innerHTML='';
