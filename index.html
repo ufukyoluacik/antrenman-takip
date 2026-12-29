@@ -345,7 +345,7 @@ svg.chart{width:100%;height:auto;display:block;margin-top:8px}
         <h2>Değişim özeti</h2>
         <div class="tiles" id="tiles"></div>
         <div class="tbl-wrap"><table id="sumTbl"></table></div>
-        <p class="legend">Yeşil: hedefine uygun yönde değişim (kas, göğüs, kol artarsa; yağ ve bel azalırsa). Turuncu: ters yönde. Kilo, kalça ve uyluk tek başına iyi ya da kötü sayılmaz.</p>
+        <p class="legend">Yeşil: hedefine uygun yönde değişim (kas, omuz, göğüs, kol artarsa; yağ ve bel azalırsa). Turuncu: ters yönde. Kilo, boyun, kalça, bilek, bacak ve kalf tek başına iyi ya da kötü sayılmaz.</p>
       </div>
 
       <div class="card stack">
@@ -460,11 +460,19 @@ var METRICS=[
   {k:'yag',label:'Yağ oranı',unit:'%',good:'down'},
   {k:'yagsiz',label:'Yağsız kütle',unit:'kg',good:'up'},
   {k:'vki',label:'VKİ',unit:'kg/m²',good:null},
-  {k:'bel',label:'Bel',unit:'cm',good:'down'},
+  {k:'boyun',label:'Boyun',unit:'cm',good:null},
+  {k:'omuz',label:'Omuz',unit:'cm',good:'up'},
   {k:'gogus',label:'Göğüs',unit:'cm',good:'up'},
+  {k:'bel',label:'Bel',unit:'cm',good:'down'},
   {k:'kalca',label:'Kalça',unit:'cm',good:null},
-  {k:'kol',label:'Kol',unit:'cm',good:'up'},
-  {k:'uyluk',label:'Uyluk',unit:'cm',good:null}
+  {k:'kol',label:'Sağ kol',unit:'cm',good:'up'},
+  {k:'kol_sol',label:'Sol kol',unit:'cm',good:'up'},
+  {k:'bilek',label:'Sağ bilek',unit:'cm',good:null},
+  {k:'bilek_sol',label:'Sol bilek',unit:'cm',good:null},
+  {k:'uyluk',label:'Sağ üst bacak',unit:'cm',good:null},
+  {k:'uyluk_sol',label:'Sol üst bacak',unit:'cm',good:null},
+  {k:'kalf',label:'Sağ kalf',unit:'cm',good:null},
+  {k:'kalf_sol',label:'Sol kalf',unit:'cm',good:null}
 ];
 var ACT={az:{f:1.35},orta:{f:1.5},yuksek:{f:1.65}};
 var WEEK=[
@@ -1012,7 +1020,7 @@ function sampleEntries(){
   return v.map(function(row,i){
     var d=new Date();d.setDate(d.getDate()-(4-i)*7);
     var e={id:'ornek'+i,date:iso(d),sample:true};
-    METRICS.forEach(function(m,j){e[m.k]=row[j]});
+    ['kilo','kas','yag','bel','gogus','kalca','kol','uyluk'].forEach(function(k,j){e[k]=row[j]});
     return e;
   });
 }
