@@ -530,6 +530,7 @@ function normalize(d){
       var r=d.days[k]||{};
       b.days[k]={meals:[!!(r.meals&&r.meals[0]),!!(r.meals&&r.meals[1])],water:Math.max(0,Math.min(40,parseInt(r.water,10)||0)),walk:!!r.walk};
       if(typeof r.kcal==='number'&&r.kcal>0&&r.kcal<=20000)b.days[k].kcal=r.kcal;
+      if(typeof r.su==='number'&&r.su>0&&r.su<=20000)b.days[k].su=r.su;
     });
   }
   b.rest=[60,75,90].indexOf(d.rest)>=0?d.rest:75;
@@ -1179,7 +1180,8 @@ var INLIM={kilo:[30,300],yag:[3,70],yagsiz:[20,150],kas:[10,150],vki:[10,80]};
 var INKEY=KEY+'-gelen';
 function readIncoming(){
   var h=String(location.hash||'').replace(/^#/,'');
-  if(h.indexOf('kcal=')===0)return readKcal(h);
+  if(h.indexOf('kcal=')===0)return readDay(h,'kcal',KCKEY,'#tdKcal','kalori');
+  if(h.indexOf('su=')===0)return readDay(h,'su',SUKEY,'#wNote','su');
   if(h.indexOf('kilo=')!==0)return false;
   var q={};
   h.split('&').forEach(function(p){var i=p.indexOf('=');if(i>0){try{q[p.slice(0,i)]=decodeURIComponent(p.slice(i+1))}catch(e){}}});
@@ -1215,33 +1217,40 @@ function kcalSum(txt){
     return a+(n>0?n:0);
   },0);
 }
-function readKcal(h){
-  var v='';try{v=decodeURIComponent(h.slice(5))}catch(e){}
-  var n=Math.round(kcalSum(v));
+/* Su: #su=1200 (ml, Sağlık'tan). 20'den küçük değer litre sayılır. */
+var SUKEY=KEY+'-su',incomingS=null;
+try{incomingS=JSON.parse(localStorage.getItem(SUKEY))}catch(e){}
+function readDay(h,f,pkey,target,label){
+  var v='';try{v=decodeURIComponent(h.slice(f.length+1))}catch(e){}
+  var n=kcalSum(v);
+  if(f==='su'&&n>0&&n<20)n*=1000;
+  n=Math.round(n);
   try{history.replaceState(null,'','#bugun')}catch(e){location.hash='bugun'}
   curTab='bugun';showTab(curTab);
-  if(v.trim()===''){ /* bugün için kayıt kalmadı */
-    var k=iso(new Date());if(S.days[k])delete S.days[k].kcal;
-    incomingK=null;try{localStorage.removeItem(KCKEY)}catch(e){}
-    save();renderToday();var z=$('#tdKcal');z.hidden=false;z.textContent='Bugün için kalori kaydı yok.';z.scrollIntoView({block:'center'});return true}
-  if(!(n>0&&n<=20000)){renderToday();var el=$('#tdKcal');el.hidden=false;el.textContent='Kestirmeden kalori okunamadı. Gelen değer: “'+(v.slice(0,80)||'boş')+'”. FatSecret’te bugüne kayıt olduğundan emin ol.';el.scrollIntoView({block:'center'});return true}
-  incomingK={kcal:n,date:iso(new Date())};
-  try{localStorage.setItem(KCKEY,JSON.stringify(incomingK))}catch(e){}
-  applyKcal(!!ref);
-  try{$('#tdKcal').scrollIntoView({block:'center'})}catch(e){}
-  return true;
+  function show(msg){renderToday();var el=$(target);el.hidden=false;if(msg)el.textContent=msg;el.scrollIntoView({block:'center'});return true}
+  var empty=v.trim()==='';
+  if(!empty&&!(n>0&&n<=20000))return show('Kestirmeden '+label+' okunamadı. Gelen değer: “'+v.slice(0,80)+'”.');
+  var x={v:empty?0:n,date:iso(new Date())};
+  if(f==='su')incomingS=x;else incomingK=x;
+  try{localStorage.setItem(pkey,JSON.stringify(x))}catch(e){}
+  applyDay(!!ref);
+  return show(empty?'Bugün için '+label+' kaydı yok.':'');
 }
-function applyKcal(remoteReady){
-  if(!incomingK)return;
-  dayW(incomingK.date).kcal=incomingK.kcal;
-  if(remoteReady){incomingK=null;try{localStorage.removeItem(KCKEY)}catch(e){}}
-  save();renderToday();
+function applyDay(remoteReady){
+  [[incomingK,'kcal',KCKEY],[incomingS,'su',SUKEY]].forEach(function(a){
+    var x=a[0];if(!x)return;
+    var n=x.v!=null?x.v:x.kcal;
+    if(n>0)dayW(x.date)[a[1]]=n;else if(S.days[x.date])delete S.days[x.date][a[1]];
+    if(remoteReady){if(a[1]==='su')incomingS=null;else incomingK=null;try{localStorage.removeItem(a[2])}catch(e){}}
+    save();
+  });
+  renderToday();
 }
 var incoming=null;
 try{incoming=JSON.parse(localStorage.getItem(INKEY))}catch(e){}
 /* Hesaba yazılana kadar beklemede tutulur; giriş sonrası tekrar uygulanır. */
 function applyIncoming(remoteReady){
-  applyKcal(remoteReady);
+  applyDay(remoteReady);
   if(!incoming)return;
   var x=incoming,ex=S.entries.filter(function(e){return e.date===x.date})[0];
   if(!ex){ex={id:uid(),date:x.date};S.entries.push(ex)}
@@ -1390,6 +1399,14 @@ function renderToday(){
   $('#wBar').style.width=Math.min(100,rec.water/cups*100)+'%';
   $('#wNote').textContent='1 bardak yaklaşık 250 ml. Hedef'+(T.kcal?' kilona göre '+fmt(T.water)+' litre.':' için profilini tamamla; şimdilik 10 bardak.');
   $('#wMinus').disabled=rec.water<=0;
+  /* Uygulamadan su geldiyse elle sayaç gizlenir (çift sayım olmasın) */
+  $('#wMinus').hidden=$('#wPlus').hidden=!!rec.su;
+  if(rec.su){
+    var goal=T.kcal?T.water*1000:2500;
+    $('#wTxt').textContent=fmt(rec.su)+' / '+fmt(goal)+' ml';
+    $('#wBar').style.width=Math.min(100,rec.su/goal*100)+'%';
+    $('#wNote').textContent='Su uygulamandan (Sağlık) alındı.'+(T.kcal?' Hedef kilona göre '+fmt(T.water)+' litre.':'');
+  }
   var kl=$('#tdKcal');
   kl.hidden=!rec.kcal;
   if(rec.kcal){
