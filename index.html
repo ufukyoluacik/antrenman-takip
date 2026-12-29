@@ -1232,7 +1232,7 @@ function readKcal(h){
   var n=Math.round(kcalSum(v));
   try{history.replaceState(null,'','#bugun')}catch(e){location.hash='bugun'}
   curTab='bugun';showTab(curTab);
-  if(!(n>0&&n<=20000)){renderToday();var el=$('#tdKcal');el.hidden=false;el.textContent='Kestirmeden kalori okunamadı. FatSecret’te bugüne kayıt olduğundan emin ol.';el.scrollIntoView({block:'center'});return true}
+  if(!(n>0&&n<=20000)){renderToday();var el=$('#tdKcal');el.hidden=false;el.textContent='Kestirmeden kalori okunamadı. Gelen değer: “'+(v.slice(0,80)||'boş')+'”. FatSecret’te bugüne kayıt olduğundan emin ol.';el.scrollIntoView({block:'center'});return true}
   incomingK={kcal:n,date:iso(new Date())};
   try{localStorage.setItem(KCKEY,JSON.stringify(incomingK))}catch(e){}
   applyKcal(!!ref);
