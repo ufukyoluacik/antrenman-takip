@@ -439,8 +439,8 @@ var WORKOUTS={
   D:{title:'Antrenman D · Alt 2',ex:[
     {id:'b1',name:'Geri adım lunge',area:'Bacak',sets:3,target:'8 tekrar (her bacak)',goal:8,dflt:8,unit:'tekrar',start:'Her elde 8-10 kg',loaded:true,cues:['Dik dur; bir ayakla geriye büyük adım at.','İki diz yaklaşık 90° olana kadar in.','Öndeki topuktan iterek başlangıca dön, sonra diğer bacak.','Dengen yoksa duvara elini dayayabilirsin.']},
     {id:'d1',name:'Dambıllı step-up',area:'Bacak, kalça',sets:3,target:'8 tekrar (her bacak)',goal:8,dflt:8,unit:'tekrar',start:'Her elde 6-10 kg; basamak diz hizasının altında',loaded:true,cues:['Sağlam bir sandalye ya da basamak karşısında dur (diz hizasından alçak).','Bir ayağını tamamen üstüne koy; topuğundan iterek yüksel.','Üstte dik dur, diğer ayağı kaldırmadan yavaşça indir.','Tüm tekrarları bir bacakla bitir, sonra tarafı değiştir.']},
-    {id:'d2',name:'Tek bacak glute bridge',area:'Kalça',sets:3,target:'10 tekrar (her bacak)',goal:10,dflt:10,unit:'tekrar',start:'Ağırlıksız, sonra kalçada 10 kg',loaded:true,cues:['Sırtüstü uzan, bir ayak yerde, diğer bacak havada ve düz.','Yerdeki topuktan iterek kalçanı kaldır; omuz-kalça-diz düz çizgi olsun.','Üstte 1 saniye sık, kalçan düşmeden yavaşça in.','Zorlanırsan önce iki bacaklı köprüyü kalçada ağırlıkla yap.']},
-    {id:'d3',name:'Baldır kaldırma',area:'Baldır',sets:3,target:'15 tekrar',goal:15,dflt:15,unit:'tekrar',start:'Ağırlıksız, sonra her elde 8-10 kg',loaded:true,cues:['Ayakta, duvara ya da sandalyeye hafifçe tutunarak dur.','Topuklarını mümkün olduğunca yukarı kaldır.','Üstte 1 saniye bekle, yavaşça indir.','Basamak kenarında yaparsan hareket aralığı artar.']},
+    {id:'d2',name:'Glute bridge (çift ayak)',area:'Kalça',sets:3,target:'10-15 tekrar',goal:15,dflt:10,unit:'tekrar',start:'Kalçada 10 kg, sonra tek dambıl 16 kg',loaded:true,cues:['Sırtüstü uzan, dizler kıvrık, iki ayak yerde ve kalça genişliğinde.','Dambılı kalçanın üstünde iki elle tut.','Topuklardan iterek kalçanı kaldır; üstte omuz-kalça-diz düz çizgi olsun.','Üstte 1-2 saniye sık, yavaşça in; belinle değil kalçanla kaldır.']},
+    {id:'d3',name:'Baldır kaldırma',area:'Baldır',sets:3,target:'15-20 tekrar',goal:20,dflt:15,unit:'tekrar',start:'Her elde 10 kg',loaded:true,cues:['Ayakta, duvara ya da sandalyeye hafifçe tutunarak, mümkünse basamak kenarında dur.','Topuklarını mümkün olduğunca yukarı kaldır, üstte 1 saniye bekle.','3 saniyede indir, altta 1 saniye bekle.','Aşil tendonunda ağrı ya da sabah sertliği olursa ağırlığı azalt.']},
     {id:'d4',name:'Sırtüstü bacak kaldırma',area:'Karın (alt)',sets:3,target:'10 tekrar',goal:10,dflt:10,unit:'tekrar',start:'Ağırlıksız',loaded:false,cues:['Sırtüstü uzan, ellerin kalçanın altında ya da yanlarda.','Belin yere yapışık kalsın.','Düz bacakları yaklaşık 90°ye kadar kaldır.','Yavaşça (3 sn) indir; yere değmeden dur.']}
   ]}
 };
@@ -792,7 +792,7 @@ function counts(){
   return [n,t];
 }
 /* Hiç yapılmamış hareket için önerilen aralığın alt sınırı (kg) */
-var LOWKG={a1:12,a2:8,a3:12,a4:10,b1:8,b3:6,b4:16,c1:8,c2:6,c3:8,c4:3,d1:6,d2:0,d3:0};
+var LOWKG={a1:12,a2:8,a3:12,a4:10,b1:8,b3:6,b4:16,c1:8,c2:6,c3:8,c4:3,d1:6,d2:10,d3:10};
 function lastLoad(exId){
   for(var i=S.sessions.length-1;i>=0;i--){var v=S.sessions[i].loads&&S.sessions[i].loads[exId];if(typeof v==='number')return v}
   return null;
@@ -820,12 +820,16 @@ function lastText(e){
   return 'Geçen sefer ('+fmtDate(l.date)+'): '+kg+(kg&&r?' × ':'')+(r?r+(e.unit==='sn'?' sn':kg?'':' tekrar'):'');
 }
 function stp(id,i,d,label){return '<button type="button" class="stp" data-st="'+id+'" data-i="'+i+'" data-d="'+d+'" aria-label="'+label+'">'+(d>0?'+':'−')+'</button>'}
+/* Dambıl sınırına göre harekete özel ilerleme ipuçları */
+var TIPS={d2:function(kg){return kg<16?'3×15 kontrollü gidiyor. Sıradaki adım: tek dambıl 16 kg.':'3×15 kontrollü gidiyor. Sıradaki adım: ağırlıksız tek bacak köprüyü dene.'},
+  d3:function(){return '3×20 tamam. Ağırlık yerine zorluğu artır: tek bacak, bir elde dambıl, diğer elle duvardan destek.'}};
 function tipFor(e){
   for(var i=S.sessions.length-1;i>=0;i--){
     var r=S.sessions[i].reps&&S.sessions[i].reps[e.id];
     if(!r)continue;
     var ok=r.length>=e.sets&&r.slice(0,e.sets).every(function(x){return typeof x==='number'&&x>=e.goal});
     if(!ok)return null;
+    if(TIPS[e.id])return TIPS[e.id](lastLoad(e.id)||0);
     var base='Geçen sefer '+e.sets+' sette de '+e.goal+' '+e.unit+' yaptın. Rahat geldiyse ';
     if(e.loaded)return base+'yükü 1-2 kg artır.';
     if(e.unit==='sn')return base+'süreyi 5-10 sn artır.';
