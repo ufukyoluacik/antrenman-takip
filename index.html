@@ -74,6 +74,11 @@ button{cursor:pointer}
 .set{width:56px;height:56px;border-radius:14px;border:2px solid var(--line);background:var(--surface);font-family:var(--display);font-weight:700;font-size:26px;display:grid;place-items:center}
 .set[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .reps{display:flex;gap:10px;margin-top:6px}
+.stp{width:44px;height:44px;border:2px solid var(--line);border-radius:10px;background:var(--surface);font-size:24px;font-weight:600;line-height:1;display:grid;place-items:center;flex:none;touch-action:manipulation}
+.repcol{display:flex;flex-direction:column;gap:4px;width:56px}
+.repcol .stp{width:56px;height:36px}
+.rep.pre{color:var(--muted);font-weight:400}
+.last{font-size:14px;font-weight:600}
 .rep{width:56px;height:40px;border:2px solid var(--line);border-radius:10px;padding:0;text-align:center;background:var(--surface);font-weight:600}
 .rep.bad,.load input.bad{border-color:var(--warn)}
 details summary{cursor:pointer;font-weight:500;min-height:32px;display:flex;align-items:center}
@@ -786,10 +791,35 @@ function counts(){
   curEx().forEach(function(e){for(var i=0;i<e.sets;i++){t++;if((S.current.done[e.id]||[])[i])n++}});
   return [n,t];
 }
+/* Hiç yapılmamış hareket için önerilen aralığın alt sınırı (kg) */
+var LOWKG={a1:12,a2:8,a3:12,a4:10,b1:8,b3:6,b4:16,c1:8,c2:6,c3:8,c4:3,d1:6,d2:0,d3:0};
 function lastLoad(exId){
-  for(var i=S.sessions.length-1;i>=0;i--){var v=S.sessions[i].loads&&S.sessions[i].loads[exId];if(v)return v}
+  for(var i=S.sessions.length-1;i>=0;i--){var v=S.sessions[i].loads&&S.sessions[i].loads[exId];if(typeof v==='number')return v}
   return null;
 }
+/* Bu hareketin en son yapıldığı antrenman */
+function lastDone(exId){
+  for(var i=S.sessions.length-1;i>=0;i--){
+    var s=S.sessions[i],r=s.reps&&s.reps[exId],l=s.loads&&s.loads[exId];
+    if((r&&r.some(function(x){return typeof x==='number'}))||typeof l==='number')return {date:s.date,reps:r||[],load:typeof l==='number'?l:null};
+  }
+  return null;
+}
+function effLoad(id){
+  var c=S.current.loads[id];if(c!=null)return c;
+  var l=lastLoad(id);return l!=null?l:(LOWKG[id]||0);
+}
+function effRep(id,i){
+  var c=(S.current.reps[id]||[])[i];if(typeof c==='number')return c;
+  var l=lastDone(id),v=l&&l.reps[i];return typeof v==='number'?v:exById(id).dflt;
+}
+function lastText(e){
+  var l=lastDone(e.id);if(!l)return 'İlk kez yapacaksın'+(e.loaded?': alt sınırdan başla.':'.');
+  var r=l.reps.filter(function(x){return typeof x==='number'}).join(', ');
+  var kg=e.loaded&&l.load!=null?fmt(l.load)+' kg':'';
+  return 'Geçen sefer ('+fmtDate(l.date)+'): '+kg+(kg&&r?' × ':'')+(r?r+(e.unit==='sn'?' sn':kg?'':' tekrar'):'');
+}
+function stp(id,i,d,label){return '<button type="button" class="stp" data-st="'+id+'" data-i="'+i+'" data-d="'+d+'" aria-label="'+label+'">'+(d>0?'+':'−')+'</button>'}
 function tipFor(e){
   for(var i=S.sessions.length-1;i>=0;i--){
     var r=S.sessions[i].reps&&S.sessions[i].reps[e.id];
@@ -819,19 +849,16 @@ function renderTrain(){
   $('#weekCount').textContent='Bu hafta: '+weekSessions()+' / 4 antrenman';
   var html='';
   curEx().forEach(function(e,idx){
-    var ll=lastLoad(e.id);
-    var cur=S.current.loads[e.id]!=null?S.current.loads[e.id]:'';
     var tip=tipFor(e);
-    var ra=S.current.reps[e.id]||[];
     html+='<article class="card ex" data-ex="'+e.id+'">'+
       '<div class="ex-head"><span class="num">'+(idx+1)+'</span><div><h3>'+esc(e.name)+'</h3><p class="meta">'+esc(e.area)+' · '+e.sets+' set × '+esc(e.target)+'</p></div></div>'+
       '<p class="small muted">Başlangıç: '+esc(e.start)+'</p>';
     if(HAS3D.indexOf(e.id)>=0)html+='<button type="button" class="btn ghost b3d" data-3d="'+e.id+'">3D göster</button>';
+    html+='<p class="last">'+esc(lastText(e))+'</p>';
     if(tip)html+='<p class="tip">'+esc(tip)+'</p>';
     if(e.loaded){
-      html+='<div class="load"><label for="load-'+e.id+'">Kullandığın yük (kg)</label>'+
-        '<input id="load-'+e.id+'" data-load="'+e.id+'" inputmode="decimal" autocomplete="off" placeholder="'+(ll?esc(ll):'kg')+'" value="'+esc(cur)+'">'+
-        (ll?'<span class="small muted">Geçen sefer: '+esc(ll)+' kg</span>':'')+'</div>';
+      html+='<div class="load"><label for="load-'+e.id+'">Yük (kg)</label>'+stp(e.id,-1,-1,'Yükü azalt')+
+        '<input id="load-'+e.id+'" data-load="'+e.id+'" inputmode="decimal" autocomplete="off" value="'+esc(plain(effLoad(e.id)))+'">'+stp(e.id,-1,1,'Yükü artır')+'</div>';
     }
     html+='<div><div class="sets" role="group" aria-label="'+esc(e.name)+' setleri">';
     for(var i=0;i<e.sets;i++){
@@ -839,9 +866,10 @@ function renderTrain(){
     }
     html+='</div><div class="reps">';
     for(var j=0;j<e.sets;j++){
-      html+='<input class="rep" data-rep="'+e.id+'" data-i="'+j+'" inputmode="numeric" autocomplete="off" aria-label="'+(j+1)+'. set '+(e.unit==='sn'?'süre (sn)':'tekrar')+'" placeholder="'+e.dflt+'" value="'+(ra[j]!=null?ra[j]:'')+'">';
+      var what=(j+1)+'. set '+(e.unit==='sn'?'süre (sn)':'tekrar');
+      html+='<div class="repcol">'+stp(e.id,j,1,what+' artır')+'<input class="rep" data-rep="'+e.id+'" data-i="'+j+'" inputmode="numeric" autocomplete="off" aria-label="'+what+'" value="'+effRep(e.id,j)+'">'+stp(e.id,j,-1,what+' azalt')+'</div>';
     }
-    html+='</div><p class="small muted" style="margin-top:4px">'+(e.unit==='sn'?'Daireye dokununca 5 sn hazırlık, sonra süre sayılır; bitince dinlenme otomatik başlar. Süreyi değiştirmek için önce kutuya saniyeyi yaz.':'Her sette yaptığın tekrar. Seti işaretleyince hedef değer yazılır, farklıysa düzelt.')+'</p></div>'+
+    html+='</div><p class="small muted" style="margin-top:4px">'+(e.unit==='sn'?'Daireye dokununca 5 sn hazırlık, sonra süre sayılır; bitince dinlenme otomatik başlar. Süreyi değiştirmek için önce kutuya saniyeyi yaz.':'Her sette yaptığın tekrar. Geçen seferki değer hazır gelir; farklıysa + / − ile değiştir, sonra seti işaretle.')+'</p></div>'+
       '<details><summary>Nasıl yapılır?</summary><ol>'+e.cues.map(function(c){return '<li>'+esc(c)+'</li>'}).join('')+'</ol></details></article>';
   });
   $('#exList').innerHTML=html;
@@ -853,12 +881,26 @@ function refreshSets(){
     b.setAttribute('aria-pressed',String(done));
     b.textContent=done?'✓':String(+b.dataset.i+1);
   });
+  $$('#exList .rep').forEach(function(r){r.classList.toggle('pre',!(S.current.done[r.dataset.rep]||[])[+r.dataset.i])});
   var c=counts();
   $('#progTxt').textContent=c[0]+' / '+c[1]+' set';
   $('#progBar').style.width=(c[1]?c[0]/c[1]*100:0)+'%';
   $('#progHint').textContent=c[0]===c[1]&&c[1]>0?'Hepsi tamam. Kaydetmeyi unutma.':'Bir seti bitirince daireye dokun';
   $('#finishBtn').disabled=c[0]===0;
 }
+$('#exList').addEventListener('click',function(ev){
+  var st=ev.target.closest('[data-st]');if(!st)return;
+  var id=st.dataset.st,i=+st.dataset.i,d=+st.dataset.d,inp,v;
+  if(rest.hold&&rest.hold.ex===id&&rest.hold.i===i)return;
+  if(i<0){
+    v=Math.max(0,Math.min(200,Math.round((effLoad(id)+d)*10)/10));
+    S.current.loads[id]=v;inp=$('[data-load="'+id+'"]');inp.value=plain(v);
+  }else{
+    v=Math.max(1,Math.min(999,effRep(id,i)+d*(exById(id).unit==='sn'?5:1)));
+    (S.current.reps[id]=S.current.reps[id]||[])[i]=v;inp=$('[data-rep="'+id+'"][data-i="'+i+'"]');inp.value=v;
+  }
+  inp.classList.remove('bad');save();
+});
 $('#exList').addEventListener('click',function(ev){
   var b=ev.target.closest('.set');
   if(!b)return;
@@ -870,9 +912,9 @@ $('#exList').addEventListener('click',function(ev){
   if(e.unit==='sn'&&!arr[i]){startHold(id,i);return}
   var ra=S.current.reps[id]=S.current.reps[id]||[];
   var was=!!arr[i];arr[i]=!was;
-  if(!was){if(ra[i]==null)ra[i]=e.dflt}else{ra[i]=null}
+  if(!was&&ra[i]==null)ra[i]=effRep(id,i);
   var ri=$('[data-rep="'+id+'"][data-i="'+i+'"]');
-  if(ri){ri.value=ra[i]==null?'':ra[i];ri.classList.remove('bad')}
+  if(ri){ri.value=effRep(id,i);ri.classList.remove('bad')}
   if(!S.current.started)S.current.started=iso(new Date());
   save();refreshSets();
   $('#trainStatus').textContent='';
@@ -885,10 +927,10 @@ $('#exList').addEventListener('click',function(ev){
 $('#exList').addEventListener('change',function(ev){
   var inp=ev.target.closest('input[data-load]');
   if(inp){
-    var n=parseNum(inp.value);
+    var n=/^\s*0\s*$/.test(inp.value)?0:parseNum(inp.value);
     inp.classList.toggle('bad',Number.isNaN(n));
     if(Number.isNaN(n))return;
-    if(n==null)delete S.current.loads[inp.dataset.load];else S.current.loads[inp.dataset.load]=n;
+    if(n==null){delete S.current.loads[inp.dataset.load];inp.value=plain(effLoad(inp.dataset.load))}else S.current.loads[inp.dataset.load]=n;
     save();
     return;
   }
@@ -922,13 +964,12 @@ $('#awakeBtn').addEventListener('click',function(){
 $('#finishBtn').addEventListener('click',function(){
   var c=counts();if(!c[0])return;
   var loads={},reps={};
-  Object.keys(S.current.loads).forEach(function(k){if(S.current.loads[k]!=null)loads[k]=S.current.loads[k]});
   curEx().forEach(function(e){
-    var ra=S.current.reps[e.id];
-    if(ra&&ra.some(function(x){return typeof x==='number'})){
-      var out=[];for(var i=0;i<e.sets;i++)out.push(typeof ra[i]==='number'?ra[i]:null);
-      reps[e.id]=out;
-    }
+    var ra=S.current.reps[e.id]||[],dn=S.current.done[e.id]||[];
+    if(!dn.some(Boolean))return; /* hiç seti işaretlenmeyen hareket kaydedilmez */
+    var out=[];for(var i=0;i<e.sets;i++)out.push(dn[i]&&typeof ra[i]==='number'?ra[i]:null);
+    reps[e.id]=out;
+    if(e.loaded)loads[e.id]=effLoad(e.id);
   });
   S.sessions.push({id:uid(),date:iso(new Date()),workout:S.current.workout,done:c[0],total:c[1],loads:loads,reps:reps});
   S.current={workout:suggestW(),done:{},loads:{},reps:{},started:null};
